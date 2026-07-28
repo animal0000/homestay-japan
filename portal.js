@@ -45,13 +45,21 @@
     $('#hotel-list').innerHTML = Object.entries(rooms).map(([room, members]) => `<article class="card"><div class="room-title"><h3>객실 배정</h3><span class="room-number">객실 ${escape(room)}</span></div><ul class="roster">${members.map(member => `<li>${escape(member.name)}<small>${escape([member.grade && member.grade + '학년', member.class && member.class + '반'].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul></article>`).join('');
   }
   function drawNotes(items = []) { $('#notes-list').innerHTML = items.map(item => `<article class="card note-item"><b>●</b><span>${escape(item.text)}</span></article>`).join(''); }
+  function drawCeremonies(items = []) {
+    const list = $('#ceremonies-list');
+    if (!items || items.length === 0) {
+      list.innerHTML = '<article class="card"><p>식순 정보가 없습니다.</p></article>';
+      return;
+    }
+    list.innerHTML = items.map(block => `<article class="card"><h3>${escape(block.title)}</h3><div class="meta" style="margin-bottom:1rem;">${block.time ? `<span>시간 · ${escape(block.time)}</span>` : ''}${block.dress ? `<span>복장 · ${escape(block.dress)}</span>` : ''}</div><ul class="ceremony-items" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0.5rem;">${block.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul></article>`).join('');
+  }
   function drawHome(data) {
     const first = data.schedule && data.schedule[0];
     $('#next-schedule').innerHTML = first ? `<span class="next-time">${escape(first.date)} · ${escape(first.time)}</span><h3>${escape(first.activity)}</h3>${first.note ? `<p>${escape(first.note)}</p>` : ''}` : '<h3>최신 일정을 불러오는 중입니다.</h3>';
     $('#privacy-copy').innerHTML = data.policy && data.policy.isMasked ? '<strong>개인정보 보호 모드가 적용 중입니다.</strong> 2026년 8월 4일부터 학생 이름은 익명화되고, 연락처는 가림 처리됩니다.' : '<strong>행사 운영 기간 정보 표시 중입니다.</strong> 2026년 8월 4일 0시부터 서버에서 학생 이름 익명화와 연락처 가림 처리가 자동 적용됩니다.';
   }
   function render(data) {
-    drawSchedule(data.schedule); drawHomestay(data.homestay); drawHotel(data.hotel); drawNotes(data.notes); drawHome(data);
+    drawSchedule(data.schedule); drawCeremonies(data.ceremonies); drawHomestay(data.homestay); drawHotel(data.hotel); drawNotes(data.notes); drawHome(data);
     $('#updated-at').textContent = `마지막 업데이트 · ${formatDate(data.updatedAt)}`;
     setStatus('live', '최신 시트 정보를 표시하고 있습니다.'); hideNotice();
   }

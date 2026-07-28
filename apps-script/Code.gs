@@ -36,7 +36,8 @@ function buildPayload_(now) {
     schedule: schedule_(ss.getSheetByName('자매학교 교류관련 행사 일정표')),
     homestay: homestay_(ss.getSheetByName('홈스테이 가정 매칭표'), isMasked),
     hotel: hotel_(ss.getSheetByName('호텔 배정 명단'), isMasked),
-    notes: notes_(ss.getSheetByName('교류간 참고사항'), isMasked)
+    notes: notes_(ss.getSheetByName('교류간 참고사항'), isMasked),
+    ceremonies: ceremonies_(ss.getSheetByName('환영식 및 환영만찬, 환송만찬 식순'), isMasked)
   };
   return data;
 }
@@ -91,4 +92,69 @@ function notes_(sheet, masked) {
 
 function person_(value, masked, label, number) {
   return masked && value ? label + ' ' + String(number).padStart(2, '0') : (value || '');
+}
+
+function parseCeremonyBlock_(rows, startRow, colIndex, masked) {
+  if (startRow === -1) return null;
+  const titleCell = String(rows[startRow][colIndex] || '');
+  
+  let title = '';
+  let meta = '';
+  const match = titleCell.match(/^([^\(]+)(?:\((.*)\))?/);
+  if (match) {
+    title = match[1].trim();
+    meta = match[2] ? match[2].trim() : '';
+  }
+  
+  let time = '';
+  let dress = '';
+  if (meta) {
+     const parts = meta.split(',').map(p => p.trim());
+     const dressParts = parts.filter(p => p.includes('착용') || p.endsWith('복') || p.includes('복장'));
+     const timeParts = parts.filter(p => !dressParts.includes(p));
+     dress = dressParts.join(', ');
+     time = timeParts.join(', ');
+  }
+
+  const items = [];
+  for (let i = startRow + 1; i < rows.length; i++) {
+    const col1 = String(rows[i][colIndex] || '');
+    if (!col1 || col1.trim() === '') break; 
+    
+    let rowData = rows[i].slice(colIndex, colIndex + 4).filter(Boolean).join(' ').trim();
+    if (masked) {
+      rowData = rowData.replace(/01[0-9][- ]?\d{3,4}[- ]?\d{4}/g, '010-****-****');
+    }
+    items.push(rowData);
+  }
+
+  return { title: title, time: time, dress: dress, items: items };
+}
+
+function ceremonies_(sheet, masked) {
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getDisplayValues();
+  
+  let welcomeStart = -1;
+  let welcomeDinnerStart = -1;
+  let farewellStart = -1;
+  
+  for (let i = 0; i < rows.length; i++) {
+    const colA = String(rows[i][0] || '').replace(/\s/g, '');
+    const colF = String(rows[i][5] || '').replace(/\s/g, '');
+    
+    if (welcomeStart === -1 && colA.startsWith('환영식(')) welcomeStart = i;
+    if (welcomeDinnerStart === -1 && colF.startsWith('환영만찬(')) welcomeDinnerStart = i;
+    if (farewellStart === -1 && colA.startsWith('환송만찬(')) farewellStart = i;
+  }
+  
+  const result = [];
+  const b1 = parseCeremonyBlock_(rows, welcomeStart, 0, masked);
+  if (b1) result.push(b1);
+  const b2 = parseCeremonyBlock_(rows, welcomeDinnerStart, 5, masked);
+  if (b2) result.push(b2);
+  const b3 = parseCeremonyBlock_(rows, farewellStart, 0, masked);
+  if (b3) result.push(b3);
+  
+  return result;
 }
