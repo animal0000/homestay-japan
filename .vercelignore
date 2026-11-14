@@ -1,0 +1,10 @@
+# 배포 번들 제외 목록 (정적 포털 외 관리/원본 데이터 제외)
+apps-script/
+.env
+.env.*
+_work/
+.claude/
+.gemini/
+*.csv
+*.xlsx
+*.md

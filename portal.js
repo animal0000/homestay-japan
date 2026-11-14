@@ -1,7 +1,5 @@
 (() => {
-  const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1-zLfvumiNppHxMbPSN0Ld_rYFrdoUPnc5sd-gvszu3w/edit?gid=0#gid=0';
   const CACHE_KEY = 'sister-school-portal-data';
-  const PRIVACY_SWITCH = new Date('2026-08-04T00:00:00+09:00');
   const $ = (selector) => document.querySelector(selector);
   const escape = (value = '') => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
 
@@ -34,14 +32,14 @@
   }
 
   function drawSchedule(items = []) {
-    const groups = items.reduce((all, item) => ((all[item.date] ||= []).push(item), all), {});
+    const groups = items.reduce((all, item) => ((all[item.date] ||= []).push(item), all), Object.create(null));
     $('#schedule-list').innerHTML = Object.entries(groups).map(([date, rows]) => `<section class="date-group"><div class="date-label">${escape(date)}</div>${rows.map(row => `<article class="schedule-item"><div class="time">${escape(row.time)}</div><div><p>${escape(row.activity)}</p><div class="meta">${row.dress ? `<span>복장 · ${escape(row.dress)}</span>` : ''}${row.note ? `<span>${escape(row.note)}</span>` : ''}</div></div></article>`).join('')}</section>`).join('');
   }
   function drawHomestay(items = []) {
     $('#homestay-list').innerHTML = items.map(row => `<article class="card pair"><div class="room-number">매칭 ${escape(row.no)}</div><div class="person-label">한국 참여 학생</div><div class="name">${escape(row.koreanName)}</div><div class="details">${escape([row.grade, row.gender].filter(Boolean).join(' · '))}${row.familyNote ? `\n${escape(row.familyNote)}` : ''}</div><div class="person-label">일본 교류 학생</div><div class="name">${escape(row.partnerName)}</div><div class="details">${escape([row.partnerGrade, row.partnerGender].filter(Boolean).join(' · '))}${row.family ? `\n가족 구성 · ${escape(row.family)}` : ''}</div></article>`).join('');
   }
   function drawHotel(items = []) {
-    const rooms = items.reduce((all, item) => ((all[item.room] ||= []).push(item), all), {});
+    const rooms = items.reduce((all, item) => ((all[item.room] ||= []).push(item), all), Object.create(null));
     $('#hotel-list').innerHTML = Object.entries(rooms).map(([room, members]) => `<article class="card"><div class="room-title"><h3>객실 배정</h3><span class="room-number">객실 ${escape(room)}</span></div><ul class="roster">${members.map(member => `<li>${escape(member.name)}<small>${escape([member.grade && member.grade + '학년', member.class && member.class + '반'].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul></article>`).join('');
   }
   function drawNotes(items = []) { $('#notes-list').innerHTML = items.map(item => `<article class="card note-item"><b>●</b><span>${escape(item.text)}</span></article>`).join(''); }
@@ -63,14 +61,25 @@
     $('#updated-at').textContent = `마지막 업데이트 · ${formatDate(data.updatedAt)}`;
     setStatus('live', '최신 시트 정보를 표시하고 있습니다.'); hideNotice();
   }
-  function cache(data) { if (new Date() < PRIVACY_SWITCH) localStorage.setItem(CACHE_KEY, JSON.stringify(data)); else localStorage.removeItem(CACHE_KEY); }
-  function loadCache() { if (new Date() >= PRIVACY_SWITCH) { localStorage.removeItem(CACHE_KEY); return; } try { const saved = JSON.parse(localStorage.getItem(CACHE_KEY)); if (saved) { render(saved); setStatus('alert', '저장된 정보를 표시 중이며 최신 자료를 확인하고 있습니다.'); } } catch (_) {} }
-  async function load() {
-    const apiUrl = (window.PortalConfig && window.PortalConfig.apiUrl) || "https://script.google.com/macros/s/AKfycbyJY3SK06YXqtEWVdQJMw_9HB4xAvqNZK43yGV7KrRQL_JJWChDoqJ7CGjn9xCZaTnj-g/exec";
-    if (!apiUrl) { setStatus('alert', '시트 연동 준비 중입니다. 기존 교육 자료는 바로 이용할 수 있습니다.'); showNotice('관리자가 데이터 연동을 설정하는 동안에는 최신 일정·배정 자료를 이 화면에 표시하지 않습니다.'); return; }
-    try { const data = await jsonp(apiUrl); render(data); cache(data); }
-    catch (_) { setStatus('alert', '최신 정보를 불러오지 못했습니다. 잠시 후 다시 확인합니다.'); showNotice('현재 최신 시트 정보를 불러올 수 없습니다. 네트워크를 확인하거나 원본 시트를 열어 주세요.'); }
+  function clearLegacyCache() {
+    try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
   }
-  loadCache(); load(); setInterval(load, 10 * 60 * 1000);
-  $('#sheet-link').href = SHEET_URL;
+  async function load() {
+    clearLegacyCache();
+    const apiUrl = (window.PortalConfig && window.PortalConfig.apiUrl) || '';
+    if (!apiUrl) {
+      setStatus('alert', '시트 연동 준비 중입니다. 기존 교육 자료는 바로 이용할 수 있습니다.');
+      showNotice('관리자가 데이터 연동을 설정하는 동안에는 최신 일정·배정 자료를 이 화면에 표시하지 않습니다.');
+      return;
+    }
+    try {
+      const data = await jsonp(apiUrl);
+      render(data);
+      clearLegacyCache();
+    } catch (_) {
+      setStatus('alert', '최신 정보를 불러오지 못했습니다. 잠시 후 다시 확인합니다.');
+      showNotice('현재 최신 일정을 불러올 수 없습니다. 네트워크 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.');
+    }
+  }
+  clearLegacyCache(); load(); setInterval(load, 10 * 60 * 1000);
 })();
