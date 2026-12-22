@@ -6,7 +6,7 @@
  */
 const PRIVACY_SWITCH = new Date('2026-08-04T00:00:00+09:00');
 const SEOUL_TZ = 'Asia/Seoul';
-const CACHE_KEY = 'exchange_portal_payload_v1';
+const CACHE_KEY = 'exchange_portal_payload_v2';
 const CACHE_TTL_SECONDS = 60;
 
 function getSpreadsheetId_() {
@@ -56,8 +56,9 @@ function buildPayload_(now) {
     policy: { isMasked: isMasked, switchAt: PRIVACY_SWITCH.toISOString() },
     updatedAt: Utilities.formatDate(now, SEOUL_TZ, "yyyy-MM-dd'T'HH:mm:ssXXX"),
     schedule: schedule_(ss.getSheetByName('자매학교 교류관련 행사 일정표'), isMasked),
-    homestay: homestay_(ss.getSheetByName('홈스테이 가정 매칭표'), isMasked),
-    hotel: hotel_(ss.getSheetByName('호텔 배정 명단'), isMasked),
+    // 행사가 끝나 학생과 가정 정보는 시트에서 읽지 않는다(2026-12-22). 옛 화면이 멈추지 않게 빈 목록만 보낸다.
+    homestay: [],
+    hotel: [],
     notes: notes_(ss.getSheetByName('교류간 참고사항'), isMasked),
     ceremonies: ceremonies_(ss.getSheetByName('환영식 및 환영만찬, 환송만찬 식순'), isMasked)
   };
@@ -83,57 +84,10 @@ function schedule_(sheet, masked) {
   });
 }
 
-function homestay_(sheet, masked) {
-  const rows = values_(sheet).slice(2);
-  const result = [];
-  let current = null;
-  rows.forEach(r => {
-    if (!r.some(Boolean)) return;
-    if (r[0]) {
-      current = {
-        no: r[0],
-        koreanName: person_(r[1], masked, '참여 학생', r[0]),
-        gender: r[2] || '',
-        grade: r[3] || '',
-        familyNote: scrub_(r[4], masked),
-        partnerName: '',
-        partnerGender: '',
-        partnerGrade: '',
-        family: ''
-      };
-      result.push(current);
-    } else if (current && r[1]) {
-      current.partnerName = person_(r[1], masked, '교류 학생', current.no);
-      current.partnerGender = r[2] || '';
-      current.partnerGrade = r[3] || '';
-      current.family = scrub_(r[4], masked);
-    }
-  });
-  return result;
-}
-
-function hotel_(sheet, masked) {
-  const rows = values_(sheet).slice(2);
-  let room = '';
-  return rows.filter(r => r.some(Boolean)).map((r, i) => {
-    if (r[0]) room = r[0];
-    return {
-      room: room || String(i + 1),
-      grade: r[1] || '',
-      class: masked ? '' : (r[2] || ''),
-      name: person_(r[3], masked, '참여 학생', i + 1)
-    };
-  });
-}
-
 function notes_(sheet, masked) {
   return values_(sheet).flat().filter(Boolean).map(text => ({
     text: scrub_(text, masked)
   }));
-}
-
-function person_(value, masked, label, number) {
-  return masked && value ? label + ' ' + String(number).padStart(2, '0') : (value || '');
 }
 
 /**
