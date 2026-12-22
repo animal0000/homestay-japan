@@ -6,7 +6,7 @@
  */
 const PRIVACY_SWITCH = new Date('2026-08-04T00:00:00+09:00');
 const SEOUL_TZ = 'Asia/Seoul';
-const CACHE_KEY = 'exchange_portal_payload_v3';
+const CACHE_KEY = 'exchange_portal_payload_v4';
 const CACHE_TTL_SECONDS = 60;
 
 function getSpreadsheetId_() {
@@ -84,15 +84,16 @@ function schedule_(sheet, masked) {
   });
 }
 
-function isContactLine_(text) {
-  const s = String(text).trim();
-  return /연락처$/.test(s) || /01[0-9][\s.\-]*[0-9]{3,4}[\s.\-]*[0-9]{4}/.test(s);
+// 행사가 끝나 담당자 이름과 번호는 보내지 않고, 다음 행사에 쓸 빈칸 양식으로 바꾼다(2026-12-22).
+const CONTACT_FORM = '[인솔 교사 전화번호] ([인솔 교사 이름] 선생님) / 학생용 카카오톡 통해 주로 소통 바람.';
+
+function contactForm_(text) {
+  return /01[0-9][\s.\-]*[0-9]{3,4}[\s.\-]*[0-9]{4}/.test(String(text)) ? CONTACT_FORM : text;
 }
 
 function notes_(sheet, masked) {
-  // 행사가 끝나 비상 연락처 제목과 담당자 줄은 보내지 않는다(2026-12-22).
-  return values_(sheet).flat().filter(Boolean).filter(text => !isContactLine_(text)).map(text => ({
-    text: scrub_(text, masked)
+  return values_(sheet).flat().filter(Boolean).map(text => ({
+    text: scrub_(contactForm_(text), masked)
   }));
 }
 
