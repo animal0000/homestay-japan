@@ -1,12 +1,12 @@
 /**
- * 2026 자매학교 교류 포털 데이터 API (보안 패치본)
+ * 2026 자매학교 교류 포털 데이터 API (보안 패치본 - exchange-portal-gas)
  *
  * 배포 전 Script Properties에 SPREADSHEET_ID를 등록하십시오:
  *   프로젝트 설정 > 스크립트 속성 > SPREADSHEET_ID = <비공개 스프레드시트 ID>
  */
 const PRIVACY_SWITCH = new Date('2026-08-04T00:00:00+09:00');
 const SEOUL_TZ = 'Asia/Seoul';
-const CACHE_KEY = 'exchange_portal_payload_v2';
+const CACHE_KEY = 'exchange_portal_payload_v3';
 const CACHE_TTL_SECONDS = 60;
 
 function getSpreadsheetId_() {
@@ -84,8 +84,14 @@ function schedule_(sheet, masked) {
   });
 }
 
+function isContactLine_(text) {
+  const s = String(text).trim();
+  return /연락처$/.test(s) || /01[0-9][\s.\-]*[0-9]{3,4}[\s.\-]*[0-9]{4}/.test(s);
+}
+
 function notes_(sheet, masked) {
-  return values_(sheet).flat().filter(Boolean).map(text => ({
+  // 행사가 끝나 비상 연락처 제목과 담당자 줄은 보내지 않는다(2026-12-22).
+  return values_(sheet).flat().filter(Boolean).filter(text => !isContactLine_(text)).map(text => ({
     text: scrub_(text, masked)
   }));
 }
