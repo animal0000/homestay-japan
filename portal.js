@@ -30,11 +30,22 @@
     });
   }
 
+  // 자리마다 까닭을 적는다. 불러오지 못했으면 다시 시도 단추를 함께 둔다.
+  const AREAS = { '#schedule-list': '일정을', '#ceremonies-list': '식순을', '#notes-list': '참고사항을' };
+  function fillAreas(text, retry) {
+    Object.entries(AREAS).forEach(([id, what]) => {
+      $(id).innerHTML = `<p class="area-note">${escape(what)} ${escape(text)}</p>${retry ? '<button type="button" class="retry">다시 시도</button>' : ''}`;
+      const button = $(id).querySelector('.retry');
+      if (button) button.addEventListener('click', load);
+    });
+  }
+
   function drawSchedule(items = []) {
+    if (!items || items.length === 0) { $('#schedule-list').innerHTML = '<p class="area-note">등록된 일정이 없습니다.</p>'; return; }
     const groups = items.reduce((all, item) => ((all[item.date] ||= []).push(item), all), Object.create(null));
     $('#schedule-list').innerHTML = Object.entries(groups).map(([date, rows]) => `<section class="date-group"><div class="date-label">${escape(date)}</div>${rows.map(row => `<article class="schedule-item"><div class="time">${escape(row.time)}</div><div><p>${escape(row.activity)}</p><div class="meta">${row.dress ? `<span>복장 · ${escape(row.dress)}</span>` : ''}${row.note ? `<span>${escape(row.note)}</span>` : ''}</div></div></article>`).join('')}</section>`).join('');
   }
-  function drawNotes(items = []) { $('#notes-list').innerHTML = items.map(item => `<article class="card note-item"><b>●</b><span>${escape(item.text)}</span></article>`).join(''); }
+  function drawNotes(items = []) { if (!items || items.length === 0) { $('#notes-list').innerHTML = '<p class="area-note">등록된 참고사항이 없습니다.</p>'; return; } $('#notes-list').innerHTML = items.map(item => `<article class="card note-item"><b>●</b><span>${escape(item.text)}</span></article>`).join(''); }
   function drawCeremonies(items = []) {
     const list = $('#ceremonies-list');
     if (!items || items.length === 0) {
@@ -56,8 +67,10 @@
     if (!apiUrl) {
       setStatus('alert', '시트 연동 준비 중입니다. 기존 교육 자료는 바로 이용할 수 있습니다.');
       showNotice('관리자가 데이터 연동을 설정하는 동안에는 일정 자료를 이 화면에 표시하지 않습니다.');
+      fillAreas('아직 표시하지 않습니다.', false);
       return;
     }
+    setStatus('', '일정 자료를 불러오고 있습니다.'); hideNotice(); fillAreas('불러오는 중입니다.', false);
     try {
       const data = await jsonp(apiUrl);
       render(data);
@@ -65,6 +78,7 @@
     } catch (_) {
       setStatus('alert', '일정 자료를 불러오지 못했습니다.');
       showNotice('지금은 일정을 불러올 수 없습니다. 네트워크 상태를 확인한 뒤 잠시 후 다시 시도해 주세요.');
+      fillAreas('불러오지 못했습니다.', true);
     }
   }
   clearLegacyCache(); load();
